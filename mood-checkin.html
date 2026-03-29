@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mood Check-in</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(160deg, #FFF5F5 0%, #FFF0F6 30%, #FFF5FB 60%, #F8F0FF 100%);
+    padding: 1.5rem;
+  }
+  .card {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(20px);
+    border-radius: 28px;
+    padding: 2rem 1.5rem 1.8rem;
+    max-width: 460px; width: 100%;
+    box-shadow: 0 8px 40px rgba(180,120,140,0.12), 0 1px 3px rgba(0,0,0,0.04);
+    border: 1px solid rgba(220,180,200,0.25);
+    text-align: center;
+  }
+  .subtitle {
+    font-size: 0.65rem; font-weight: 600;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    color: #C48FAA; margin-bottom: 0.3rem;
+  }
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem; font-weight: 700;
+    color: #3D2B33; margin-bottom: 1.5rem; line-height: 1.2;
+  }
+  .moods { display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+  .mood-btn {
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; gap: 0.4rem;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mood-btn:hover { transform: scale(1.08) translateY(-2px); }
+  .mood-btn.selected { transform: scale(1.18) translateY(-4px); }
+  .emoji-circle {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.7rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+  }
+  .mood-btn.selected .emoji-circle {
+    border-width: 2px; border-style: solid;
+  }
+  .mood-label {
+    font-size: 0.55rem; font-weight: 600;
+    letter-spacing: 0.08em; color: #9B8A93;
+    transition: color 0.2s ease;
+  }
+  .mood-btn.selected .mood-label { font-weight: 700; }
+  .log-btn {
+    border: none; border-radius: 14px;
+    padding: 0.65rem 1.8rem; font-size: 0.8rem;
+    font-weight: 600; font-family: 'DM Sans', sans-serif;
+    color: white; cursor: pointer;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    transition: all 0.2s ease;
+    display: none;
+  }
+  .log-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .log-btn.visible { display: inline-block; animation: fadeIn 0.3s ease; }
+  .success {
+    border-radius: 14px; padding: 0.7rem 1.2rem;
+    display: none; align-items: center; justify-content: center; gap: 0.5rem;
+    animation: fadeIn 0.4s ease;
+  }
+  .success.visible { display: flex; }
+  .success span { font-size: 0.8rem; font-weight: 600; }
+  .footer { font-size: 0.6rem; color: #BBA8B3; margin-top: 1rem; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>How are you today?</h1>
+
+  <div class="moods" id="moods"></div>
+
+  <button class="log-btn" id="logBtn" onclick="logMood()">Log to Notion ✨</button>
+  <div class="success" id="success">
+    <span>✅</span>
+    <span id="successText">Logged!</span>
+  </div>
+
+
+</div>
+
+<script>
+const moods = [
+  { label:"AWFUL",  emoji:"😣", bg:"#E8EDF1", hoverBg:"#D0D8E0", color:"#7B8FA1" },
+  { label:"BAD",    emoji:"😞", bg:"#E0F0F9", hoverBg:"#C5E3F3", color:"#6AABCF" },
+  { label:"OKAY",   emoji:"😐", bg:"#FFF5DB", hoverBg:"#FFECB8", color:"#E8B84B" },
+  { label:"GOOD",   emoji:"😊", bg:"#EDF7E1", hoverBg:"#D8EEC5", color:"#8BC057" },
+  { label:"GREAT",  emoji:"😁", bg:"#E0F2E3", hoverBg:"#C2E6C7", color:"#4AA355" },
+];
+
+let selected = null;
+const container = document.getElementById('moods');
+
+moods.forEach((m, i) => {
+  const btn = document.createElement('div');
+  btn.className = 'mood-btn';
+  btn.dataset.index = i;
+  btn.innerHTML = `
+    <div class="emoji-circle" style="background:${m.bg}">${m.emoji}</div>
+    <span class="mood-label">${m.label}</span>`;
+  btn.onclick = () => selectMood(i);
+  container.appendChild(btn);
+});
+
+function selectMood(i) {
+  selected = i;
+  document.getElementById('success').classList.remove('visible');
+
+  document.querySelectorAll('.mood-btn').forEach((btn, idx) => {
+    const m = moods[idx];
+    const circle = btn.querySelector('.emoji-circle');
+    const label = btn.querySelector('.mood-label');
+    if (idx === i) {
+      btn.classList.add('selected');
+      circle.style.background = `radial-gradient(circle at 35% 35%, ${m.hoverBg}, ${m.bg})`;
+      circle.style.borderColor = m.color;
+      circle.style.boxShadow = `0 0 0 3px ${m.color}, 0 6px 20px ${m.color}44`;
+      label.style.color = m.color;
+    } else {
+      btn.classList.remove('selected');
+      circle.style.background = m.bg;
+      circle.style.borderColor = 'transparent';
+      circle.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)';
+      label.style.color = '#9B8A93';
+    }
+  });
+
+  const logBtn = document.getElementById('logBtn');
+  logBtn.className = 'log-btn visible';
+  logBtn.style.background = `linear-gradient(135deg, ${moods[i].color}, ${moods[i].color}cc)`;
+  logBtn.textContent = `Log "${moods[i].label}" ✨`;
+}
+
+function logMood() {
+  if (selected === null) return;
+  const m = moods[selected];
+  const today = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  document.getElementById('logBtn').classList.remove('visible');
+
+  const success = document.getElementById('success');
+  success.style.background = m.bg;
+  document.getElementById('successText').textContent = `${m.emoji} ${m.label} — ${today}`;
+  document.getElementById('successText').style.color = m.color;
+  success.classList.add('visible');
+
+  // Save to localStorage for history
+  const history = JSON.parse(localStorage.getItem('moodHistory') || '[]');
+  history.push({ mood: m.label, emoji: m.emoji, date: new Date().toISOString() });
+  localStorage.setItem('moodHistory', JSON.stringify(history));
+}
+</script>
+</body>
+</html>
